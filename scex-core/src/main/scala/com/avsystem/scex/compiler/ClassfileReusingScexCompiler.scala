@@ -14,7 +14,7 @@ import scala.tools.nsc.{Phase, Settings}
 import scala.util.Try
 
 object ClassfileReusingScexCompiler {
-  final val GlobalCacheVersion = 2
+  final val GlobalCacheVersion = 3
 }
 
 /** An adaptation of ScexCompiler which compiles non-shared classes to disk instead of memory (assuming that classfile

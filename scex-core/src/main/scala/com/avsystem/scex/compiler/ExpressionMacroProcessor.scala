@@ -135,7 +135,8 @@ class ExpressionMacroProcessor(val c: whitebox.Context) extends MacroUtils with 
           if fun.symbol == safeToString || (fun.symbol :: fun.symbol.overrides).contains(splicerToString) =>
         translate(arg)
 
-      case Select(prefix @ Ident(_), TermName(propertyName)) if isRootAdapter(prefix.tpe) =>
+      case Select(prefix @ Ident(_), TermName(propertyName))
+          if isRootAdapter(prefix.tpe) && isGeneratedRootAdapter(prefix.symbol) =>
         reifySetterFunction(Select(Ident(TermName(CodeGeneration.RootSymbol)), TermName("set" + propertyName.capitalize)))
 
       case Select(ImplicitlyConverted(prefix, fun), TermName(propertyName)) if isAdapterConversion(fun.symbol) =>

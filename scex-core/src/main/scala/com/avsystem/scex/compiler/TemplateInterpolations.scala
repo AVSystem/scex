@@ -1,8 +1,6 @@
 package com.avsystem.scex
 package compiler
 
-import com.avsystem.scex.compiler.annotation.NotValidated
-
 import scala.annotation.compileTimeOnly
 import scala.language.experimental.macros
 
@@ -51,7 +49,6 @@ object TemplateInterpolations {
     def toString(t: T): String
   }
 
-  @NotValidated
   def concat(parts: String*)(args: Any*): String = {
     require(parts.size == args.size + 1)
     concatIterator(parts: _*)(args.iterator)

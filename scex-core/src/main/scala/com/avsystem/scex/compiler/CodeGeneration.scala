@@ -303,6 +303,12 @@ object CodeGeneration {
     (s"$prefix$code$postfix", prefix.length)
   }
 
+  def wrapForBoundaryCheck(code: String, template: Boolean): (String, Int) = {
+    val prefix = "{\n" + (if (template) InterpolationOpen else "")
+    val postfix = (if (template) InterpolationClose else "") + "\n}"
+    (s"$prefix$code$postfix", prefix.length)
+  }
+
   def generateSyntaxValidator(code: String) =
     s"""
        |final class $SyntaxValidatorClassName extends $ScexPkg.validation.SyntaxValidator {

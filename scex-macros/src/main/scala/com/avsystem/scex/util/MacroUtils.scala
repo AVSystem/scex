@@ -33,6 +33,7 @@ trait MacroUtils extends CrossMacroUtils {
   lazy val stringConcat: Symbol = typeOf[String].member(TermName("+").encodedName)
   lazy val safeToString: Symbol = templateInterpolationsType.companion.decl(TermName("safeToString"))
   lazy val splicerToString: Symbol = splicerType.decl(TermName("toString"))
+  lazy val templateConcat: Symbol = templateInterpolationsType.companion.decl(TermName("concat"))
   lazy val stringTpe: Type = typeOf[String]
   lazy val booleanTpe: Type = typeOf[Boolean]
   lazy val jBooleanTpe: Type = typeOf[java.lang.Boolean]
@@ -43,6 +44,7 @@ trait MacroUtils extends CrossMacroUtils {
   lazy val BooleanBeanGetterNamePattern: Regex = "is(([A-Z][a-z0-9_]*)+)".r
   lazy val BeanSetterNamePattern: Regex = "set(([A-Z][a-z0-9_]*)+)".r
   lazy val AdapterWrappedName: TermName = TermName("_wrapped")
+  lazy val AdaptedRootName: TermName = TermName("_adapted_root")
 
   lazy val toplevelSymbols: Set[Symbol] = Set(typeOf[Any], typeOf[AnyRef], typeOf[AnyVal]).map(_.typeSymbol)
   lazy val standardStringInterpolations: Set[Symbol] =
@@ -400,6 +402,10 @@ trait MacroUtils extends CrossMacroUtils {
 
   def isRootAdapter(tpe: Type): Boolean =
     tpe != null && isAnnotatedWith(tpe.widen, rootAdapterAnnotType)
+
+  def isGeneratedRootAdapter(sym: Symbol): Boolean =
+    sym != null && sym.isTerm && sym.name == AdaptedRootName && !sym.asTerm.isParameter &&
+      sym.owner.isMethod && sym.owner.owner.isClass && sym.owner.owner.owner.isPackageClass
 
   def isAnnotatedWith(tpe: Type, annotTpe: Type): Boolean = tpe match {
     case AnnotatedType(annots, underlying) =>
