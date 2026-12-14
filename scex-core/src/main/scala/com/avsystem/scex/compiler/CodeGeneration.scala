@@ -158,9 +158,6 @@ object CodeGeneration {
         ""
     }
 
-    val interpolationPrefix =
-      if (template) if (!noMacroProcessing) InterpolationOpen else NoMacrosInterpolationOpen else ""
-    val interpolationPostfix = if (template) InterpolationClose else ""
     val setterConversion = if (setter) s"$MacroProcessor.asSetter[$resultType]" else ""
 
     val processingPrefix =
@@ -246,11 +243,10 @@ object CodeGeneration {
        |    $dynamicVariablesDef
        |    val _result =
        |      $processingPrefix
-       |      {
-       |""".stripMargin + interpolationPrefix
+       |""".stripMargin +
+        expressionBlockOpen(template, if (!noMacroProcessing) InterpolationOpen else NoMacrosInterpolationOpen)
 
-    val postfix = interpolationPostfix + s"""
-         |    }
+    val postfix = expressionBlockClose(template) + s"""
          |    $processingPostfix
          |    _result
          |  }
@@ -303,10 +299,15 @@ object CodeGeneration {
     (s"$prefix$code$postfix", prefix.length)
   }
 
+  private def expressionBlockOpen(template: Boolean, interpolationOpen: String): String =
+    "{\n" + (if (template) interpolationOpen else "")
+
+  private def expressionBlockClose(template: Boolean): String =
+    (if (template) InterpolationClose else "") + "\n}"
+
   def wrapForBoundaryCheck(code: String, template: Boolean): (String, Int) = {
-    val prefix = "{\n" + (if (template) InterpolationOpen else "")
-    val postfix = (if (template) InterpolationClose else "") + "\n}"
-    (s"$prefix$code$postfix", prefix.length)
+    val prefix = expressionBlockOpen(template, InterpolationOpen)
+    (prefix + code + expressionBlockClose(template), prefix.length)
   }
 
   def generateSyntaxValidator(code: String) =

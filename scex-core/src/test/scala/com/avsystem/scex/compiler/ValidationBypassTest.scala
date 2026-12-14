@@ -120,13 +120,21 @@ abstract class ValidationBypassTest extends AnyFunSuite with CompilationTest {
   }
 
   test("not-validated member selected from unchecked code is rejected") {
+    val typedX = Map[String, TypeString[_]]("x" -> TypeString[String])
     List(
-      s"""{ $SetProperty; _ctx }.getVariable("x")""",
-      s"""(if ($SetProperty == null) _ctx else _ctx).getVariable("x")""",
-      s"""{ $SetProperty; com.avsystem.scex.compiler.TemplateInterpolations }.safeToString("a")""",
-    ).foreach { expr =>
+      s"""{ $SetProperty; _ctx }.getVariable("x")""" -> Map.empty[String, TypeString[_]],
+      s"""(if ($SetProperty == null) _ctx else _ctx).getVariable("x")""" -> Map.empty[String, TypeString[_]],
+      s"""{ $SetProperty; com.avsystem.scex.compiler.TemplateInterpolations }.safeToString("a")""" ->
+        Map.empty[String, TypeString[_]],
+      s"""{ $SetProperty; _ctx }.root""" -> Map.empty[String, TypeString[_]],
+      s"""{ $SetProperty; _vars }.x""" -> Map.empty[String, TypeString[_]],
+      s"""{ $SetProperty; _vars }.x""" -> typedX,
+      s"""{ $SetProperty; _ctx }.getTypedVariable[String]("x")""" -> typedX,
+    ).foreach { case (expr, variableTypes) =>
       System.clearProperty(PocProperty)
-      assertAccessForbidden("java.lang.System.setProperty")(compile[String](expr, template = false))
+      assertAccessForbidden("java.lang.System.setProperty") {
+        compile[Any](expr, template = false, variableTypes = variableTypes)
+      }
       assert(System.getProperty(PocProperty) == null)
     }
   }
