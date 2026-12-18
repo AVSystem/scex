@@ -261,7 +261,12 @@ trait ScexPresentationCompiler extends ScexCompiler { compiler =>
     )
   }
 
-  protected def getErrors(exprDef: ExpressionDef) = withIGlobal { global =>
+  protected def getErrors(exprDef: ExpressionDef): List[CompileError] = boundaryErrors(exprDef) match {
+    case Nil => getCompileErrors(exprDef)
+    case errors => errors
+  }
+
+  private def getCompileErrors(exprDef: ExpressionDef) = withIGlobal { global =>
     val (pkgName, code, offset) = expressionCode(exprDef)
     val sourceFile = new ExpressionSourceFile(exprDef, pkgName, code, offset)
 

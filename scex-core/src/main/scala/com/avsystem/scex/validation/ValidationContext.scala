@@ -76,12 +76,29 @@ abstract class ValidationContext protected extends MacroUtils {
   def hasNotValidatedAnnotation(symbol: Symbol): Boolean =
     symbol != null && annotationsIncludingOverrides(symbol).exists(_.tree.tpe <:< notValidatedAnnotType)
 
+  private def qualifierAccess(fun: Tree): MemberAccess = stripTypeApply(fun) match {
+    case Select(qualifier, _) => extractAccess(qualifier, allowedSelectionPrefix = isStableStatic(qualifier.symbol))
+    case _ => NoMemberAccess
+  }
+
+  private def concatArgToStringAccess(arg: Tree): MemberAccess = arg match {
+    case Typed(_, Ident(typeNames.WILDCARD_STAR)) =>
+      SimpleMemberAccess(definitions.AnyTpe, toStringSymbol(definitions.AnyTpe), None, allowedByDefault = false, arg.pos)
+    case _ if arg.tpe <:< stringTpe => NoMemberAccess
+    case _ => toStringAccess(arg)
+  }
+
   @nowarn("msg=Recursive call used default arguments")
   def extractAccess(tree: Tree, allowedSelectionPrefix: Boolean = false): MemberAccess = tree match {
-    case (_: Select | _: Ident) if hasNotValidatedAnnotation(tree.symbol) =>
+    case _: Select if hasNotValidatedAnnotation(tree.symbol) =>
+      qualifierAccess(tree)
+
+    case _: Ident if hasNotValidatedAnnotation(tree.symbol) =>
       NoMemberAccess
 
-    case Select(rootAdapter: Ident, _) if isRootAdapter(rootAdapter.tpe) && !isAdapterWrappedMember(tree.symbol) =>
+    case Select(rootAdapter: Ident, _)
+        if isRootAdapter(rootAdapter.tpe) && isGeneratedRootAdapter(rootAdapter.symbol) &&
+          !isAdapterWrappedMember(tree.symbol) =>
       val symbol = getJavaGetter(tree.symbol, rootTpe)
 
       SimpleMemberAccess(rootTpe, symbol, None, allowedByDefault = false, tree.pos)
@@ -146,7 +163,15 @@ abstract class ValidationContext protected extends MacroUtils {
       )
 
     case Apply(fun, List(arg)) if fun.symbol == safeToString =>
-      MultipleMemberAccesses(List(toStringAccess(arg), extractAccess(arg, allowedSelectionPrefix = false)))
+      MultipleMemberAccesses(
+        List(toStringAccess(arg), qualifierAccess(fun), extractAccess(arg, allowedSelectionPrefix = false))
+      )
+
+    case Apply(Apply(fun, parts), args) if fun.symbol == templateConcat =>
+      MultipleMemberAccesses(
+        qualifierAccess(fun) :: (parts ::: args).map(extractAccess(_, allowedSelectionPrefix = false)) :::
+          args.map(concatArgToStringAccess)
+      )
 
     // special case for configuration convenience: standard string interpolations also force validation of
     // toString on its arguments

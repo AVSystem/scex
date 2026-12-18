@@ -285,7 +285,43 @@ trait ScexCompiler extends LoggingUtils {
   protected def preprocess(expression: String, template: Boolean): (String, PositionMapping) =
     (expression, EmptyPositionMapping)
 
+  protected final def boundaryErrors(exprDef: ExpressionDef): List[CompileError] = withGlobal { global =>
+    val (code, offset) = wrapForBoundaryCheck(exprDef.expression, exprDef.template)
+    val source = new BatchSourceFile("(boundary_check)", code)
+    val run = new global.Run
+    run.currentUnit = new global.CompilationUnit(source)
+
+    def error(codeOffset: Int, msg: String): CompileError = {
+      val text = exprDef.originalExpression
+      val exprOffset = (codeOffset - offset).max(0).min(exprDef.expression.length)
+      val pos = exprDef.positionMapping.reverse(exprOffset).max(0).min(text.length)
+      val lineStart = text.lastIndexOf('\n', pos - 1) + 1
+      val lineEnd = text.indexOf('\n', pos) match {
+        case -1 => text.length
+        case i => i
+      }
+      CompileError(text.substring(lineStart, lineEnd), pos - lineStart + 1, msg)
+    }
+
+    try {
+      val tree = new global.syntaxAnalyzer.SourceFileParser(source).parseRule(_.blockExpr())
+      if (exprDef.template && !tree.hasAttachment[global.InterpolatedString.type])
+        List(error(offset, "Expected a single template"))
+      else Nil
+    } catch {
+      case e: global.syntaxAnalyzer.MalformedInput =>
+        List(error(e.offset, s"Expected a single ${if (exprDef.template) "template" else "expression"}: ${e.msg}"))
+    }
+  }
+
   protected def compileExpression(exprDef: ExpressionDef): Try[RawExpression] = underLock {
+    boundaryErrors(exprDef) match {
+      case Nil => compileCheckedExpression(exprDef)
+      case errors => Failure(CompilationFailedException(exprDef.expression, errors))
+    }
+  }
+
+  private def compileCheckedExpression(exprDef: ExpressionDef): Try[RawExpression] = {
     val (pkgName, codeToCompile, offset) = expressionCode(exprDef)
     // every single expression has its own classloader and virtual directory
     val sourceFile = new ExpressionSourceFile(exprDef, pkgName, codeToCompile, offset)
